@@ -3,7 +3,6 @@
 const cp = require("child_process");
 const fs = require("fs");
 const handlebars = require("handlebars");
-const mkdirp = require("mkdirp");
 const path = require("path");
 const semver = require("semver");
 const util = require("util")
@@ -136,7 +135,7 @@ console.log("writing timezone-data.json files");
 for (const zoneModule of Object.keys(zoneData)) {
     const data = zoneData[zoneModule];
     const outDir = path.join(__dirname, "..", "dist", zoneModule);
-    mkdirp.sync(outDir);
+    fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, "timezone-data.json"), JSON.stringify(data));
 }
 

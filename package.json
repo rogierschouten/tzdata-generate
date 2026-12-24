@@ -7,7 +7,7 @@
     "url": "git+https://github.com/rogierschouten/tzdata-generate.git"
   },
   "scripts": {
-    "clean": "rimraf ./dist/**/timezone-data.json ./dist/**/tzdata*.js",
+    "clean": "node src/clean.js",
     "generate": "node src/generate.js",
     "bundle": "node src/bundle.js",
     "build": "npm run generate && npm run bundle"
@@ -19,10 +19,7 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "browserify": "^17.0.1",
     "handlebars": "^4.7.9",
-    "mkdirp": "^1.0.4",
-    "rimraf": "^2.5.4",
-    "semver": "^5.3.0"
+    "semver": "^7.8.6"
   }
 }
