@@ -39,6 +39,7 @@
   // usable on both client and server (node) side.
   'use strict';
   var root = this;
+  var untilToUtc = require('./until').untilToUtc;
 
   // Export the timezoneJS object for Node.js, with backwards-compatibility for the old `require()` API
   var timezoneJS = {};
@@ -628,23 +629,36 @@
       return hms.slice(1, 5);
     }
     //z is something like `[ '-3:44:40', '-', 'LMT', '1911', 'May', '15', '' ]` or `[ '-5:00', '-', 'EST', '1974', 'Apr', '28', '2:00' ]`
+    //Returns UNTIL as written, or undefined if there is none; see until.js for the conversion to UTC
     function processZone(z) {
       if (!z[3]) { return; }
-      var yea = parseInt(z[3], 10)
-        , mon = 0
-        , dat = 1;
-      //If month is there
-      if (z[4]) {
-        mon = SHORT_MONTHS[z[4].substr(0, 3)];
-        dat = parseInt(z[5], 10) || 1;
+      try {
+        return {
+          year: parseInt(z[3], 10),
+          month: z[4] || 'Jan',
+          on: z[5] || '1',
+          time: z[6] ? parseTimeString(z[6]) : [0, 0, 0]
+        };
       }
-	  try {
-		var t = z[6] ? parseTimeString(z[6]) : [0, 0, 0];
-		}
-		catch (e) {
-			throw new Error("error parsing \"" + z.toString() + "\": " + e.message);
-		}
-      return [yea, mon, dat, t[0], t[1], t[2]];
+      catch (e) {
+        throw new Error("error parsing \"" + z.toString() + "\": " + e.message);
+      }
+    }
+    //Parses the columns of a Rule line after the rule name, in place
+    function processRule(arr) {
+      //Parse int FROM year and TO year
+      arr[0] = parseInt(arr[0], 10);
+      arr[1] = parseInt(arr[1], 10) || arr[1];
+      //Parse time string AT
+      try {
+        arr[5] = parseTimeString(arr[5]);
+      }
+      catch (e) {
+        throw new Error("Rule: error parsing \"" + arr.toString() + "\": " + e.message);
+      }
+      //Parse offset SAVE
+      arr[6] = getBasicOffset(arr[6]);
+      return arr;
     }
     function getZone(dt, tz) {
       var utcMillis = typeof dt === 'number' ? dt : new Date(dt).getTime();
@@ -981,7 +995,22 @@
       for (var z in this.zones) { arr.push(z); }
       return arr.sort();
     };
-    this.parseZones = function (str, file) {
+    //Returns only the rules in a zone file, by rule name
+    this.parseRules = function (str) {
+      var rules = {};
+      str.split('\n').forEach(function (line) {
+        var arr = line.split('#')[0].split(/\s+/);
+        if (arr.shift() === 'Rule') {
+          var rule = arr.shift();
+          (rules[rule] = rules[rule] || []).push(processRule(arr));
+        }
+      });
+      return rules;
+    };
+    //Zones can use rules from other files, and UNTIL can only be converted to UTC with those rules.
+    // So `allRules` should have the rules of all files, by rule name; by default only those in `str` are used.
+    this.parseZones = function (str, file, allRules) {
+      allRules = allRules || this.parseRules(str);
       var lines = str.split('\n')
         , arr = []
         , chunk = ''
@@ -1007,10 +1036,10 @@
               if (arr.length < 3) break;
               //Process zone right here and replace 3rd element with the processed array.
               arr.splice(3, arr.length, processZone(arr));
-              if (arr[3]) arr[3] = Date.UTC.apply(null, arr[3]);
 
 			  try {
 				arr[0] = -getBasicOffset(arr[0]);
+				if (arr[3]) arr[3] = untilToUtc(arr[3], arr[0], arr[1], allRules);
 				}
 				catch (e) {
 					throw new Error("Zone: error parsing file \"" + file + "\" line " + i.toString(10) + ": \"" + arr.toString() + "\": " + e.message);
@@ -1022,19 +1051,7 @@
               if (!_this.rules[rule]) {
                 _this.rules[rule] = [];
               }
-              //Parse int FROM year and TO year
-              arr[0] = parseInt(arr[0], 10);
-              arr[1] = parseInt(arr[1], 10) || arr[1];
-              //Parse time string AT
-			  try {
-					arr[5] = parseTimeString(arr[5]);
-				}
-				catch (e) {
-					throw new Error("Rule: error parsing \"" + arr.toString() + "\": " + e.message);
-				}
-              //Parse offset SAVE
-              arr[6] = getBasicOffset(arr[6]);
-              _this.rules[rule].push(arr);
+              _this.rules[rule].push(processRule(arr));
               break;
             case 'Link':
               //No zones for these should already exist.

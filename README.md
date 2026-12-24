@@ -6,6 +6,7 @@ Generator for the tzdata-* NPM modules.
 Releasing a new version:
 
 - ./newdata.sh XXXXa (year and letter without a space)
+- npm test
 - commit and check changes
 - ensure .npmrc points to world
 - sync with Github

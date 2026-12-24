@@ -52,6 +52,23 @@ In a browser, use the bundled UMD module provided in tzdata-europe.js.
 </html>
 ```
 
+## Data Format
+
+`zones` maps each zone name to an array of entries, or to the name of another zone if the zone is a link. An entry has four columns, all strings:
+
+| Column | TZ database | Value |
+| --- | --- | --- |
+| `entry[0]` | STDOFF | Standard offset in minutes, with inverted sign: `"-180"` is UTC+3. Can have a fraction. |
+| `entry[1]` | RULES | `"-"`, a fixed DST offset such as `"1:00"`, or the name of a rule set in `rules`. |
+| `entry[2]` | FORMAT | Time zone abbreviation format. |
+| `entry[3]` | UNTIL | The moment at which the entry stops being valid, see below. `null` for the last entry. |
+
+`entry[3]` is a UTC instant: a whole number of milliseconds since 1970-01-01T00:00:00Z, as a string. The entry is valid before that instant, the next entry is valid from that instant on. The offsets are already taken into account, so do not apply the standard offset or DST to it.
+
+Data with this meaning has a top-level property `untilUtc` with value `true`, next to `version`. If the property is absent, the data was made by an older version of this module. In that data, `entry[3]` is the time as written in the TZ database (in wall clock time, standard time or UTC, without telling which) as if it were UTC, and a day such as "lastSun" is replaced by the first day of the month.
+
+If you merge the data of several modules, check `untilUtc` for each module separately.
+
 ## License
 
 MIT

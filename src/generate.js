@@ -26,10 +26,10 @@ function toCamelCase(s) {
 /**
  * Generate one json data structure
  * @param zonePaths relative paths to zone files from __dirname
- * @param outPath absolute path to output json file
+ * @param rulePaths relative paths from __dirname to all files with rules that the zones can refer to
  */
-function parse(zonePaths) {
-    const buf = cp.execSync("node ./tools/parse.js " + zonePaths.join(" "),  {cwd: __dirname});
+function parse(zonePaths, rulePaths) {
+    const buf = cp.execSync("node ./tools/parse.js " + zonePaths.join(" ") + " --rules " + rulePaths.join(" "),  {cwd: __dirname});
     if (buf.length > 50) {
         return JSON.parse(buf.toString());
     } else {
@@ -65,17 +65,19 @@ const zonePaths = zoneFiles.map((file) => {
 // generate data structure with all zones
 console.log("generating data for all zones")
 const zoneData = {};
-zoneData["tzdata"] = parse(zonePaths);
+zoneData["tzdata"] = parse(zonePaths, zonePaths);
 zoneData["tzdata"].version = tzVersion;
+zoneData["tzdata"].untilUtc = true; // tells consumers that UNTIL is in UTC, older data has no such property
 
 // generate json data per input file
 zonePaths.forEach((zonePath, index) => {
     const zoneFile = zoneFiles[index];
     console.log("generating data for zone file", zoneFile);
-    const data = parse([zonePath]);
+    const data = parse([zonePath], zonePaths);
     if (data) {
         zoneData["tzdata-" + zoneFile] = data;
         zoneData["tzdata-" + zoneFile].version = tzVersion;
+        zoneData["tzdata-" + zoneFile].untilUtc = true;
     }
 });
 
@@ -97,7 +99,7 @@ zoneFiles.push("backward-utc");
             rules[ruleKey] = zoneData["tzdata-backward"].rules[ruleKey];
         }
     }
-    zoneData["tzdata-backward-utc"] = { zones, rules, version: tzVersion};
+    zoneData["tzdata-backward-utc"] = { zones, rules, version: tzVersion, untilUtc: true };
 }
 
 // calculate dependencies between the modules
